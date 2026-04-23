@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		BD2FAFF12F5BE1570075B4B3 /* RediStack in Frameworks */ = {isa = PBXBuildFile; productRef = BD2FAFF02F5BE1570075B4B3 /* RediStack */; };
+		BD2FAFF52F5BE1570075B4B3 /* RedisTypes in Frameworks */ = {isa = PBXBuildFile; productRef = BD2FAFF42F5BE1570075B4B3 /* RedisTypes */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		BD08D6D32F52FCF900CE6D96 /* chronos.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = chronos.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +28,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BD2FAFF52F5BE1570075B4B3 /* RedisTypes in Frameworks */,
+				BD2FAFF12F5BE1570075B4B3 /* RediStack in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +72,8 @@
 			);
 			name = chronos;
 			packageProductDependencies = (
+				BD2FAFF02F5BE1570075B4B3 /* RediStack */,
+				BD2FAFF42F5BE1570075B4B3 /* RedisTypes */,
 			);
 			productName = chronos;
 			productReference = BD08D6D32F52FCF900CE6D96 /* chronos.app */;
@@ -78,7 +87,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2620;
-				LastUpgradeCheck = 2620;
+				LastUpgradeCheck = 2640;
 				TargetAttributes = {
 					BD08D6D22F52FCF900CE6D96 = {
 						CreatedOnToolsVersion = 26.2;
@@ -94,6 +103,9 @@
 			);
 			mainGroup = BD08D6CA2F52FCF900CE6D96;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BD2FAFEF2F5BE1570075B4B3 /* XCRemoteSwiftPackageReference "RediStack" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = BD08D6D42F52FCF900CE6D96 /* Products */;
 			projectDirPath = "";
@@ -159,6 +171,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 8M9C5H4Z9Y;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -184,6 +197,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -223,6 +237,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 8M9C5H4Z9Y;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -241,6 +256,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -253,12 +269,14 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 8M9C5H4Z9Y;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Project Chronos";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -285,12 +303,14 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 8M9C5H4Z9Y;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Project Chronos";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -331,6 +351,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		BD2FAFEF2F5BE1570075B4B3 /* XCRemoteSwiftPackageReference "RediStack" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/swift-server/RediStack.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.6.3;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BD2FAFF02F5BE1570075B4B3 /* RediStack */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BD2FAFEF2F5BE1570075B4B3 /* XCRemoteSwiftPackageReference "RediStack" */;
+			productName = RediStack;
+		};
+		BD2FAFF42F5BE1570075B4B3 /* RedisTypes */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BD2FAFEF2F5BE1570075B4B3 /* XCRemoteSwiftPackageReference "RediStack" */;
+			productName = RedisTypes;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = BD08D6CB2F52FCF900CE6D96 /* Project object */;
 }
