@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct StatusBarView: View {
+struct BottomBar: View {
     let isConnected: Bool
     @StateObject private var systemMonitor = SystemMonitor()
 

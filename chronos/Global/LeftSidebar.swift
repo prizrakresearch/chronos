@@ -1,10 +1,10 @@
 import SwiftUI
 
 enum DashboardTab {
-    case monitor, charts, orders, signals, system
+    case monitor, options, charts, orders, signals, system
 }
 
-struct DashboardSidebar: View {
+struct LeftSideBar: View {
     @Binding var activeTab: DashboardTab
     @State private var isExpanded: Bool = false
     @State private var sidebarWidth: CGFloat = 200
@@ -49,7 +49,7 @@ struct DashboardSidebar: View {
             // Nav items
             VStack(spacing: 4) {
                 SidebarIcon(icon: "chart.bar.fill",         label: "Monitor", tab: .monitor, activeTab: $activeTab, isExpanded: isExpanded)
-                SidebarIcon(icon: "externaldrive",          label: "Options",  tab: .system,  activeTab: $activeTab, isExpanded: isExpanded)
+                SidebarIcon(icon: "tablecells",              label: "Options",  tab: .options, activeTab: $activeTab, isExpanded: isExpanded)
                 SidebarIcon(icon: "chart.xyaxis.line", label: "Charts", tab: .charts, activeTab: $activeTab, isExpanded: isExpanded)
                 SidebarIcon(icon: "list.bullet.rectangle",  label: "Orders",  tab: .orders,  activeTab: $activeTab, isExpanded: isExpanded)
                 SidebarIcon(icon: "waveform.path.ecg",      label: "Signals", tab: .signals, activeTab: $activeTab, isExpanded: isExpanded)
@@ -203,7 +203,7 @@ struct SidebarIconPlain: View {
 
 #Preview {
     Group {
-        DashboardSidebar(activeTab: .constant(.monitor))
+        LeftSideBar(activeTab: .constant(.monitor))
             .frame(height: 800)
             .background(Color.black)
     }

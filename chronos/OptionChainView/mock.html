@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chronos · Option Chain</title>
+<style>
+  /* ─── Reset & Base ───────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg0:          #000000;
+    --bg1:          #0d0d0d;
+    --bg2:          #111111;
+    --border:       rgba(255,255,255,0.07);
+    --border-mid:   rgba(255,255,255,0.12);
+    --text-primary: rgba(255,255,255,0.90);
+    --text-sec:     rgba(255,255,255,0.40);
+    --green:        #4ade80;
+    --red:          #f87171;
+    --purple:       rgb(194, 127, 224);
+    --blue:         rgb(64, 140, 255);
+    --sidebar-w:    44px;
+    --topbar-h:     32px;
+    --bottombar-h:  28px;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg0);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    font-size: 11px;
+    line-height: 1.4;
+    overflow: hidden;
+  }
+
+  /* ─── Layout Shell ───────────────────────────────────────── */
+  .app {
+    display: flex;
+    width: 100vw; height: 100vh;
+  }
+
+  /* ─── Left Sidebar ───────────────────────────────────────── */
+  .sidebar {
+    width: var(--sidebar-w);
+    min-width: var(--sidebar-w);
+    background: var(--bg1);
+    border-right: 1px solid rgba(255,255,255,0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 10;
+  }
+
+  .sidebar-logo {
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .sidebar-logo svg { width: 20px; height: 20px; opacity: 0.9; }
+
+  .sidebar-nav { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 4px; flex: 1; }
+  .sidebar-nav-item {
+    width: 36px; height: 36px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    color: rgba(255,255,255,0.25);
+    transition: color 0.15s, background 0.15s;
+  }
+  .sidebar-nav-item:hover { color: rgba(255,255,255,0.60); }
+  .sidebar-nav-item.active {
+    background: rgba(255,255,255,0.12);
+    color: rgba(255,255,255,0.90);
+  }
+  .sidebar-nav-item svg { width: 15px; height: 15px; }
+
+  .sidebar-bottom {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding-bottom: 12px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    padding-top: 8px;
+    width: 100%;
+  }
+  .avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700;
+    margin-top: 4px;
+  }
+
+  /* ─── Main Column ────────────────────────────────────────── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ─── Top Bar ────────────────────────────────────────────── */
+  .topbar {
+    height: var(--topbar-h);
+    background: var(--bg0);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .topbar-divider { width: 1px; height: 100%; background: var(--border); }
+  .topbar-item { display: flex; align-items: center; gap: 4px; color: var(--text-sec); }
+  .topbar-item .val { color: var(--text-primary); }
+  .topbar-item .green { color: var(--green); }
+  .topbar-item .red { color: var(--red); }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .tz-badge {
+    font-size: 9px; font-weight: 600;
+    padding: 1px 5px; border-radius: 3px;
+    background: rgba(255,255,255,0.08);
+    color: var(--text-sec);
+  }
+
+  /* Pulse dot */
+  .pulse-wrap { position: relative; width: 21px; height: 21px; display: flex; align-items: center; justify-content: center; }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); position: relative; z-index: 1; }
+  .pulse-ring {
+    position: absolute; border-radius: 50%;
+    border: 0.8px solid rgba(74,222,128,0.25);
+    animation: pulse-out 2.8s ease-out infinite;
+  }
+  .pulse-ring:nth-child(1) { width: 7px; height: 7px; animation-delay: 0s; }
+  .pulse-ring:nth-child(2) { width: 7px; height: 7px; animation-delay: 1.4s; }
+  @keyframes pulse-out {
+    0%   { transform: scale(1);   opacity: 1; }
+    100% { transform: scale(3.0); opacity: 0; }
+  }
+
+  /* ─── Content Scroll Area ────────────────────────────────── */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+  .content::-webkit-scrollbar { display: none; }
+
+  /* ─── Card Grid ──────────────────────────────────────────── */
+  .card-row {
+    display: flex;
+    width: 100%;
+  }
+
+  /* ─── Card Container ─────────────────────────────────────── */
+  .card {
+    background: var(--bg1);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .card-header {
+    height: 40px;
+    min-height: 40px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    position: relative;
+  }
+  /* White underline accent below title text */
+  .card-title::after {
+    content: '';
+    position: absolute;
+    bottom: -13px;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: #fff;
+  }
+  .card-header-trail { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .card-body { padding: 16px; flex: 1; }
+
+  /* width helpers (q = 25%) */
+  .w-q1 { width: 25%; }
+  .w-q2 { width: 50%; }
+  .w-q3 { width: 75%; }
+  .w-q4 { width: 100%; }
+
+  /* ─── Bottom Bar ─────────────────────────────────────────── */
+  .bottombar {
+    height: var(--bottombar-h);
+    background: var(--bg0);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 16px; gap: 12px;
+    flex-shrink: 0;
+  }
+  .bottombar-item { display: flex; align-items: center; gap: 4px; color: var(--text-sec); font-size: 10px; }
+  .bottombar-item .val { color: var(--text-primary); }
+
+  /* ─── Right Sidebar ──────────────────────────────────────── */
+  .right-sidebar {
+    width: 44px;
+    min-width: 44px;
+    background: var(--bg1);
+    border-left: 1px solid rgba(255,255,255,0.08);
+    display: flex; flex-direction: column; align-items: center;
+    padding-top: 8px;
+    gap: 4px;
+  }
+  .right-sidebar-item {
+    width: 28px; height: 28px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.20);
+    cursor: pointer;
+  }
+  .right-sidebar-item svg { width: 13px; height: 13px; }
+
+  /* ─── Metric Row ─────────────────────────────────────────── */
+  .metric-row {
+    display: flex; align-items: center;
+    padding: 4px 0;
+    gap: 6px;
+  }
+  .metric-label { color: var(--text-sec); flex: 1; white-space: nowrap; }
+  .metric-value { font-weight: 500; color: var(--text-primary); }
+  .metric-value.green { color: var(--green); }
+  .metric-value.red   { color: var(--red); }
+  .metric-value.purple{ color: var(--purple); }
+  .metric-value.blue  { color: var(--blue); }
+
+  .card-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 6px 0;
+  }
+
+  /* ─── Hero Stat ──────────────────────────────────────────── */
+  .hero-val {
+    font-size: 20px; font-weight: 600;
+    line-height: 1.1;
+  }
+  .hero-sub { font-size: 11px; color: var(--text-sec); margin-top: 3px; }
+  .badge {
+    font-size: 11px; font-weight: 500;
+    padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap;
+  }
+  .badge-green { color: var(--green); background: rgba(74,222,128,0.12); }
+  .badge-red   { color: var(--red);   background: rgba(248,113,113,0.12); }
+  .badge-blue  { color: var(--blue);  background: rgba(64,140,255,0.12); }
+  .badge-purple{ color: var(--purple);background: rgba(194,127,224,0.12); }
+
+  .hero-row { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 6px; }
+
+  /* ─── Expiry Selector ────────────────────────────────────── */
+  .expiry-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+  .pill {
+    font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 3px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text-sec); cursor: pointer;
+    border: 1px solid var(--border);
+    transition: all 0.12s;
+  }
+  .pill:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.20); }
+  .pill.active {
+    background: rgba(255,255,255,0.14);
+    color: var(--text-primary);
+    border-color: rgba(255,255,255,0.30);
+  }
+
+  .filter-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .filter-label { color: var(--text-sec); }
+  .filter-input {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-primary);
+    font-size: 11px;
+    padding: 3px 8px;
+    width: 60px;
+  }
+  .filter-input:focus { outline: none; border-color: rgba(255,255,255,0.25); }
+
+  .action-btn {
+    font-size: 10px; font-weight: 600; padding: 4px 12px; border-radius: 3px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.06);
+    color: var(--text-sec); cursor: pointer; letter-spacing: 0.3px;
+    transition: all 0.12s;
+  }
+  .action-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.20); }
+  .action-btn.primary {
+    background: rgba(74,222,128,0.12); border-color: rgba(74,222,128,0.30); color: var(--green);
+  }
+  .action-btn.primary:hover { background: rgba(74,222,128,0.20); }
+
+  /* ─── IV Skew Chart ──────────────────────────────────────── */
+  .chart-wrap { position: relative; width: 100%; height: 140px; }
+  .chart-svg { width: 100%; height: 100%; overflow: visible; }
+
+  /* ─── OI Bar Chart ───────────────────────────────────────── */
+  .oi-bars { display: flex; align-items: flex-end; gap: 3px; height: 100px; padding: 0 4px; }
+  .oi-bar-group { display: flex; gap: 1px; align-items: flex-end; flex: 1; }
+  .oi-bar {
+    flex: 1; border-radius: 1px 1px 0 0;
+    transition: opacity 0.12s;
+  }
+  .oi-bar:hover { opacity: 0.75; }
+  .oi-bar.call { background: rgba(64,140,255,0.55); }
+  .oi-bar.put  { background: rgba(194,127,224,0.55); }
+  .oi-axis { display: flex; justify-content: space-between; padding: 4px 4px 0; }
+  .oi-label { font-size: 9px; color: var(--text-sec); }
+
+  /* ─── Option Chain Table ─────────────────────────────────── */
+  .chain-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.08) transparent;
+  }
+  .chain-table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+  }
+  .chain-table thead tr th {
+    font-size: 10px; font-weight: 600;
+    color: var(--text-sec);
+    letter-spacing: 0.3px;
+    padding: 7px 6px;
+    text-align: right;
+    border-right: 1px solid var(--border);
+    white-space: nowrap;
+    background: var(--bg1);
+    position: sticky; top: 0; z-index: 2;
+  }
+  .chain-table thead tr th:first-child { text-align: left; }
+  .chain-table thead tr th.center { text-align: center; }
+  .chain-table thead tr:first-child th.call-group {
+    text-align: center;
+    background: rgba(64,140,255,0.04);
+    color: var(--blue);
+    border-bottom: 1px solid rgba(64,140,255,0.20);
+  }
+  .chain-table thead tr:first-child th.put-group {
+    text-align: center;
+    background: rgba(194,127,224,0.04);
+    color: var(--purple);
+    border-bottom: 1px solid rgba(194,127,224,0.20);
+  }
+  .chain-table thead tr:first-child th.strike-group {
+    text-align: center; background: var(--bg2);
+  }
+  .chain-table thead tr th.header-divider {
+    border-bottom: 1px solid var(--border-mid);
+  }
+  .chain-table tbody tr {
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    transition: background 0.10s;
+  }
+  .chain-table tbody tr:hover { background: rgba(255,255,255,0.025); }
+  .chain-table tbody tr.atm {
+    background: rgba(255,255,255,0.04);
+  }
+  .chain-table tbody tr.atm td { border-top: 1px solid rgba(255,255,255,0.12); border-bottom: 1px solid rgba(255,255,255,0.12); }
+  .chain-table tbody td {
+    font-size: 11px; font-weight: 500;
+    padding: 5px 6px;
+    text-align: right;
+    color: var(--text-primary);
+    border-right: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .chain-table tbody td.strike-cell {
+    text-align: center;
+    background: var(--bg2);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--text-primary);
+    position: relative;
+  }
+  .chain-table tbody td.strike-cell.atm-strike {
+    color: #fff;
+  }
+  .atm-badge {
+    position: absolute; top: 2px; right: 2px;
+    font-size: 8px; font-weight: 700;
+    padding: 1px 3px; border-radius: 2px;
+    background: rgba(255,255,255,0.15); color: #fff;
+  }
+  .chain-table tbody td.call-bg { background: rgba(64,140,255,0.02); }
+  .chain-table tbody td.put-bg  { background: rgba(194,127,224,0.02); }
+  .chain-table tr.atm td.call-bg { background: rgba(64,140,255,0.06); }
+  .chain-table tr.atm td.put-bg  { background: rgba(194,127,224,0.06); }
+  .chain-table td.green  { color: var(--green); }
+  .chain-table td.red    { color: var(--red); }
+  .chain-table td.purple { color: var(--purple); }
+  .chain-table td.blue   { color: var(--blue); }
+  .chain-table td.sec    { color: var(--text-sec); }
+
+  /* OI bar within table cell */
+  .oi-inline {
+    display: flex; align-items: center; gap: 5px; justify-content: flex-end;
+  }
+  .oi-inline-bar {
+    height: 3px; border-radius: 1.5px; background: rgba(255,255,255,0.08);
+    width: 40px; overflow: hidden;
+  }
+  .oi-inline-fill { height: 100%; border-radius: 1.5px; }
+  .oi-inline-fill.call { background: linear-gradient(to right, rgba(64,140,255,0.4), rgba(64,140,255,0.9)); }
+  .oi-inline-fill.put  { background: linear-gradient(to right, rgba(194,127,224,0.4), rgba(194,127,224,0.9)); }
+
+  /* Total row */
+  .chain-table tfoot tr { border-top: 1px solid var(--border-mid); }
+  .chain-table tfoot td {
+    font-size: 11px; font-weight: 600;
+    padding: 6px 6px;
+    text-align: right;
+    color: var(--text-primary);
+    border-right: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  .chain-table tfoot td.strike-cell { text-align: center; }
+
+  /* ─── Greeks Summary Bar inside OI card ─────────────────── */
+  .greeks-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px;
+  }
+  .greek-item { display: flex; flex-direction: column; gap: 2px; }
+  .greek-name { font-size: 9px; font-weight: 600; color: var(--text-sec); letter-spacing: 0.4px; text-transform: uppercase; }
+  .greek-val  { font-size: 13px; font-weight: 600; }
+
+  /* ─── Sparkline ──────────────────────────────────────────── */
+  .sparkline-wrap { width: 72px; height: 20px; }
+
+  /* ─── Stat Chips ─────────────────────────────────────────── */
+  .stat-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .stat-chip {
+    font-size: 10px; padding: 3px 7px; border-radius: 3px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    color: var(--text-sec);
+  }
+  .stat-chip span { color: var(--text-primary); font-weight: 600; margin-left: 3px; }
+
+  /* ─── Section Divider ─────────────────────────────────────── */
+  .section-divider {
+    height: 1px; background: var(--border-mid); margin: 10px 0;
+  }
+
+  /* ─── PCR gauge ──────────────────────────────────────────── */
+  .pcr-gauge-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .pcr-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; position: relative; }
+  .pcr-fill  { height: 100%; border-radius: 3px; }
+  .pcr-fill.bearish { background: linear-gradient(to right, rgba(194,127,224,0.5), rgba(194,127,224,1)); }
+  .pcr-fill.bullish { background: linear-gradient(to right, rgba(74,222,128,0.5), rgba(74,222,128,1)); }
+  .pcr-center-tick {
+    position: absolute; left: 50%; top: -2px;
+    width: 1px; height: 10px; background: rgba(255,255,255,0.30);
+  }
+
+  /* ─── Scroll hint for table padding ─────────────────────── */
+  .table-pad { padding: 0 16px 16px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ══════════════════ LEFT SIDEBAR ══════════════════ -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <!-- Chronos logo placeholder -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5">
+        <circle cx="12" cy="12" r="9"/>
+        <polyline points="12,7 12,12 15,15" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="sidebar-nav">
+      <div class="sidebar-nav-item" title="Monitor">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg>
+      </div>
+      <div class="sidebar-nav-item active" title="Options">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 3h18v4H3zM3 10h10M3 17h14M17 14l4 3-4 3"/>
+        </svg>
+      </div>
+      <div class="sidebar-nav-item" title="Charts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/>
+        </svg>
+      </div>
+      <div class="sidebar-nav-item" title="Orders">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/>
+          <line x1="9" y1="16" x2="13" y2="16"/>
+        </svg>
+      </div>
+      <div class="sidebar-nav-item" title="Signals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M2 12 Q6 4 12 4 Q18 4 22 12 Q18 20 12 20 Q6 20 2 12Z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </div>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="sidebar-nav-item" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+      </div>
+      <div class="avatar">AH</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ MAIN COLUMN ══════════════════ -->
+  <div class="main">
+
+    <!-- TOP BAR -->
+    <div class="topbar">
+      <div class="topbar-item">
+        <div class="pulse-wrap">
+          <div class="pulse-ring"></div>
+          <div class="pulse-ring"></div>
+          <div class="pulse-dot"></div>
+        </div>
+        <span>NIFTY50 Algo v2</span>
+      </div>
+      <div class="topbar-divider" style="height:16px;"></div>
+      <div class="topbar-item">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/>
+        </svg>
+        <span>0.2s ago</span>
+      </div>
+      <div class="topbar-divider" style="height:16px;"></div>
+      <div class="topbar-item">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M5 12.55a11 11 0 0114.08 0M1.42 9a16 16 0 0121.16 0M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>
+        </svg>
+        <span class="green">CONNECTED</span>
+      </div>
+      <div class="topbar-right">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-sec)">
+          <circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/>
+        </svg>
+        <span class="tz-badge">IST</span>
+        <span style="color:var(--text-primary);font-weight:500;">09:34:22</span>
+      </div>
+    </div>
+
+    <!-- SCROLL CONTENT -->
+    <div class="content">
+
+      <!-- ── ROW 1: Underlying · IV Stats · OI Stats · Controls ── -->
+      <div class="card-row">
+
+        <!-- Underlying Card (q1) -->
+        <div class="card w-q1">
+          <div class="card-header">
+            <span class="card-title">Underlying</span>
+            <div class="card-header-trail">
+              <span class="badge badge-green">NSE</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="hero-row">
+              <div>
+                <div class="hero-val">85,347.60</div>
+                <div class="hero-sub">NIFTY 50 · Spot</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                <span class="badge badge-green">+0.82%</span>
+                <span style="color:var(--green);font-size:11px;font-weight:500;">+694.40</span>
+              </div>
+            </div>
+            <div class="card-divider"></div>
+            <div class="metric-row"><span class="metric-label">Previous Close</span><span class="metric-value">84,653.20</span></div>
+            <div class="metric-row"><span class="metric-label">Day High</span><span class="metric-value green">85,512.80</span></div>
+            <div class="metric-row"><span class="metric-label">Day Low</span><span class="metric-value red">84,710.50</span></div>
+            <div class="metric-row"><span class="metric-label">52W High</span><span class="metric-value">85,978.25</span></div>
+            <div class="metric-row"><span class="metric-label">52W Low</span><span class="metric-value">71,604.40</span></div>
+            <div class="card-divider"></div>
+            <div class="metric-row"><span class="metric-label">Futures (APR26)</span><span class="metric-value">85,420.00</span></div>
+            <div class="metric-row"><span class="metric-label">Basis</span><span class="metric-value blue">+72.40</span></div>
+          </div>
+        </div>
+
+        <!-- IV Stats Card (q1) -->
+        <div class="card w-q1">
+          <div class="card-header">
+            <span class="card-title">Implied Volatility</span>
+            <div class="card-header-trail">
+              <span class="badge badge-blue">Rank 42</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="hero-row">
+              <div>
+                <div class="hero-val" style="color:var(--blue);">14.82%</div>
+                <div class="hero-sub">ATM IV · 85,300 CE+PE avg</div>
+              </div>
+              <span class="badge badge-purple">HV: 12.40%</span>
+            </div>
+            <div class="card-divider"></div>
+            <div class="metric-row"><span class="metric-label">IV Rank (1Y)</span><span class="metric-value blue">42.1</span></div>
+            <div class="metric-row"><span class="metric-label">IV Percentile</span><span class="metric-value blue">38.6%</span></div>
+            <div class="metric-row"><span class="metric-label">30d HV</span><span class="metric-value purple">12.40%</span></div>
+            <div class="metric-row"><span class="metric-label">IV/HV Ratio</span><span class="metric-value">1.20×</span></div>
+            <div class="card-divider"></div>
+            <div class="metric-row"><span class="metric-label">Put Skew (25Δ)</span><span class="metric-value purple">+2.10%</span></div>
+            <div class="metric-row"><span class="metric-label">Call Skew (25Δ)</span><span class="metric-value blue">-1.30%</span></div>
+            <div class="metric-row"><span class="metric-label">Term Structure</span><span class="metric-value">Contango</span></div>
+          </div>
+        </div>
+
+        <!-- OI & PCR Card (q1) -->
+        <div class="card w-q1">
+          <div class="card-header">
+            <span class="card-title">Open Interest</span>
+            <div class="card-header-trail">
+              <span class="badge badge-purple">APR 24 '26</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="hero-row" style="margin-bottom:8px;">
+              <div>
+                <div class="hero-val">1.24 Cr</div>
+                <div class="hero-sub">Total OI · Contracts</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                <span class="badge badge-purple">PCR 0.88</span>
+                <span style="color:var(--text-sec);font-size:10px;">Slightly Bearish</span>
+              </div>
+            </div>
+            <!-- PCR bar -->
+            <div class="pcr-gauge-wrap" style="margin-bottom:10px;">
+              <div class="pcr-track">
+                <div class="pcr-fill bearish" style="width:47%;"></div>
+                <div class="pcr-center-tick"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;">
+                <span style="font-size:9px;color:var(--blue);">Calls</span>
+                <span style="font-size:9px;color:var(--text-sec);">PCR 0.88</span>
+                <span style="font-size:9px;color:var(--purple);">Puts</span>
+              </div>
+            </div>
+            <div class="card-divider"></div>
+            <div class="metric-row"><span class="metric-label">Call OI</span><span class="metric-value blue">65.8 L</span></div>
+            <div class="metric-row"><span class="metric-label">Put OI</span><span class="metric-value purple">57.9 L</span></div>
+            <div class="metric-row"><span class="metric-label">Max Pain</span><span class="metric-value">85,000</span></div>
+            <div class="metric-row"><span class="metric-label">Max OI Strike (CE)</span><span class="metric-value blue">86,000</span></div>
+            <div class="metric-row"><span class="metric-label">Max OI Strike (PE)</span><span class="metric-value purple">84,000</span></div>
+          </div>
+        </div>
+
+        <!-- Filter / Controls Card (q1) -->
+        <div class="card w-q1">
+          <div class="card-header">
+            <span class="card-title">Chain Filter</span>
+            <div class="card-header-trail">
+              <button class="action-btn primary">Refresh</button>
+            </div>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div style="color:var(--text-sec);margin-bottom:5px;font-size:10px;font-weight:600;letter-spacing:0.3px;text-transform:uppercase;">Expiry</div>
+              <div class="expiry-pills">
+                <div class="pill active">24 APR</div>
+                <div class="pill">01 MAY</div>
+                <div class="pill">08 MAY</div>
+                <div class="pill">29 MAY</div>
+                <div class="pill">26 JUN</div>
+              </div>
+            </div>
+            <div class="card-divider"></div>
+            <div>
+              <div style="color:var(--text-sec);margin-bottom:5px;font-size:10px;font-weight:600;letter-spacing:0.3px;text-transform:uppercase;">Strike Range</div>
+              <div class="filter-row">
+                <span class="filter-label">±</span>
+                <input class="filter-input" type="number" value="10" min="1" max="30" />
+                <span class="filter-label">strikes from ATM</span>
+              </div>
+            </div>
+            <div class="card-divider"></div>
+            <div>
+              <div style="color:var(--text-sec);margin-bottom:5px;font-size:10px;font-weight:600;letter-spacing:0.3px;text-transform:uppercase;">View Columns</div>
+              <div class="stat-chips">
+                <div class="stat-chip" style="border-color:rgba(64,140,255,0.30);color:var(--blue);">OI</div>
+                <div class="stat-chip" style="border-color:rgba(64,140,255,0.30);color:var(--blue);">Vol</div>
+                <div class="stat-chip" style="border-color:rgba(64,140,255,0.30);color:var(--blue);">IV</div>
+                <div class="stat-chip" style="border-color:rgba(64,140,255,0.30);color:var(--blue);">Δ</div>
+                <div class="stat-chip" style="border-color:rgba(64,140,255,0.30);color:var(--blue);">LTP</div>
+                <div class="stat-chip" style="border-color:rgba(255,255,255,0.12);color:var(--text-sec);">Γ</div>
+                <div class="stat-chip" style="border-color:rgba(255,255,255,0.12);color:var(--text-sec);">Θ</div>
+                <div class="stat-chip" style="border-color:rgba(255,255,255,0.12);color:var(--text-sec);">ν</div>
+              </div>
+            </div>
+            <div class="card-divider"></div>
+            <div style="display:flex;gap:6px;margin-top:2px;">
+              <button class="action-btn" style="flex:1;">Reset</button>
+              <button class="action-btn primary" style="flex:1;">Apply</button>
+            </div>
+          </div>
+        </div>
+      </div><!-- /row 1 -->
+
+
+      <!-- ── ROW 2: IV Skew Chart (3q) + Greeks Card (1q) ── -->
+      <div class="card-row">
+
+        <!-- IV Skew Chart (q3) -->
+        <div class="card w-q3">
+          <div class="card-header">
+            <span class="card-title">IV Skew · Smile</span>
+            <div class="card-header-trail">
+              <div class="expiry-pills" style="margin:0;">
+                <div class="pill active">24 APR</div>
+                <div class="pill">01 MAY</div>
+                <div class="pill">29 MAY</div>
+              </div>
+              <div class="topbar-divider" style="height:16px;margin:0 4px;"></div>
+              <span style="font-size:10px;color:var(--text-sec);">Days: <span style="color:var(--text-primary);font-weight:500;">–1</span></span>
+              <div class="topbar-divider" style="height:16px;margin:0 4px;"></div>
+              <span style="font-size:10px;color:var(--blue);">● Call IV</span>
+              <span style="font-size:10px;color:var(--purple);margin-left:8px;">● Put IV</span>
+            </div>
+          </div>
+          <div class="card-body" style="padding:12px 16px 8px;">
+            <!-- SVG IV skew chart -->
+            <div class="chart-wrap" style="height:160px;">
+              <svg class="chart-svg" viewBox="0 0 700 160" preserveAspectRatio="none">
+                <!-- Grid lines -->
+                <line x1="0" y1="32"  x2="700" y2="32"  stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                <line x1="0" y1="64"  x2="700" y2="64"  stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                <line x1="0" y1="96"  x2="700" y2="96"  stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                <line x1="0" y1="128" x2="700" y2="128" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                <!-- Y axis labels -->
+                <text x="4" y="30"  fill="rgba(255,255,255,0.30)" font-size="9">20%</text>
+                <text x="4" y="62"  fill="rgba(255,255,255,0.30)" font-size="9">17%</text>
+                <text x="4" y="94"  fill="rgba(255,255,255,0.30)" font-size="9">15%</text>
+                <text x="4" y="126" fill="rgba(255,255,255,0.30)" font-size="9">13%</text>
+
+                <!-- ATM vertical line -->
+                <line x1="350" y1="0" x2="350" y2="160" stroke="rgba(255,255,255,0.15)" stroke-width="0.75" stroke-dasharray="3,3"/>
+                <text x="354" y="12" fill="rgba(255,255,255,0.40)" font-size="9">ATM</text>
+
+                <!-- Call IV curve area fill -->
+                <defs>
+                  <linearGradient id="callGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="rgba(64,140,255,0.20)"/>
+                    <stop offset="100%" stop-color="rgba(64,140,255,0.01)"/>
+                  </linearGradient>
+                  <linearGradient id="putGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="rgba(194,127,224,0.20)"/>
+                    <stop offset="100%" stop-color="rgba(194,127,224,0.01)"/>
+                  </linearGradient>
+                </defs>
+                <!-- Call IV area (deep ITM calls have lower IV, OTM calls higher — flat smile) -->
+                <path d="M30,95 C100,92 180,88 250,87 C310,87 330,90 350,91 C370,92 400,96 460,102 C530,110 600,122 670,138 L670,155 L30,155 Z"
+                      fill="url(#callGrad)"/>
+                <!-- Put IV area (steep left skew) -->
+                <path d="M30,28 C80,36 150,52 220,68 C280,80 320,87 350,91 C380,95 430,100 500,108 C560,114 620,118 670,120 L670,155 L30,155 Z"
+                      fill="url(#putGrad)"/>
+                <!-- Call IV line -->
+                <path d="M30,95 C100,92 180,88 250,87 C310,87 330,90 350,91 C370,92 400,96 460,102 C530,110 600,122 670,138"
+                      fill="none" stroke="rgba(64,140,255,0.80)" stroke-width="1.5"/>
+                <!-- Put IV line -->
+                <path d="M30,28 C80,36 150,52 220,68 C280,80 320,87 350,91 C380,95 430,100 500,108 C560,114 620,118 670,120"
+                      fill="none" stroke="rgba(194,127,224,0.80)" stroke-width="1.5"/>
+                <!-- ATM dot -->
+                <circle cx="350" cy="91" r="3.5" fill="white" opacity="0.7"/>
+
+                <!-- X axis labels (strikes) -->
+                <text x="24"  y="157" fill="rgba(255,255,255,0.30)" font-size="9" text-anchor="middle">83K</text>
+                <text x="115" y="157" fill="rgba(255,255,255,0.30)" font-size="9" text-anchor="middle">84K</text>
+                <text x="233" y="157" fill="rgba(255,255,255,0.30)" font-size="9" text-anchor="middle">85K</text>
+                <text x="350" y="157" fill="rgba(255,255,255,0.55)" font-size="9" font-weight="600" text-anchor="middle">85.3K</text>
+                <text x="467" y="157" fill="rgba(255,255,255,0.30)" font-size="9" text-anchor="middle">86K</text>
+                <text x="585" y="157" fill="rgba(255,255,255,0.30)" font-size="9" text-anchor="middle">87K</text>
+                <text x="670" y="157" fill="rgba(255,255,255,0.30)" font-size="9" text-anchor="middle">88K</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Net Greeks Card (q1) -->
+        <div class="card w-q1">
+          <div class="card-header">
+            <span class="card-title">Portfolio Greeks</span>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:0;">
+            <div class="greeks-grid" style="margin-bottom:12px;">
+              <div class="greek-item">
+                <span class="greek-name">Delta (Δ)</span>
+                <span class="greek-val" style="color:var(--purple);">−0.20</span>
+              </div>
+              <div class="greek-item">
+                <span class="greek-name">Gamma (Γ)</span>
+                <span class="greek-val" style="color:var(--purple);">−0.08</span>
+              </div>
+              <div class="greek-item">
+                <span class="greek-name">Theta (Θ)</span>
+                <span class="greek-val" style="color:var(--green);">+$35</span>
+              </div>
+              <div class="greek-item">
+                <span class="greek-name">Vega (ν)</span>
+                <span class="greek-val" style="color:var(--purple);">−$80</span>
+              </div>
+            </div>
+            <div class="card-divider"></div>
+            <div class="metric-row"><span class="metric-label">Θ/ν Ratio</span><span class="metric-value blue">0.44</span></div>
+            <div class="metric-row"><span class="metric-label">Net Premium</span><span class="metric-value green">+$22,125</span></div>
+            <div class="metric-row"><span class="metric-label">Notional Exposure</span><span class="metric-value">$1.28 Cr</span></div>
+            <div class="card-divider"></div>
+            <div class="metric-row"><span class="metric-label">Margin Used</span><span class="metric-value">$40,000</span></div>
+            <div class="metric-row"><span class="metric-label">Margin Available</span><span class="metric-value green">$110,000</span></div>
+            <div class="metric-row"><span class="metric-label">Margin Utilization</span>
+              <div class="oi-inline">
+                <div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:36%;"></div></div>
+                <span class="metric-value blue">36.4%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- /row 2 -->
+
+
+      <!-- ── ROW 3: Full-Width Option Chain Table ── -->
+      <div class="card-row">
+        <div class="card w-q4">
+          <div class="card-header">
+            <span class="card-title">Option Chain · NIFTY50 · 24 APR 2026 · −1 DTE</span>
+            <div class="card-header-trail">
+              <span style="font-size:10px;color:var(--text-sec);">Spot <span style="color:var(--text-primary);font-weight:600;">85,347.60</span></span>
+              <div class="topbar-divider" style="height:16px;margin:0 8px;"></div>
+              <span style="font-size:10px;color:var(--text-sec);">Max Pain <span style="color:var(--text-primary);font-weight:600;">85,000</span></span>
+              <div class="topbar-divider" style="height:16px;margin:0 8px;"></div>
+              <span style="font-size:10px;color:var(--blue);">CE ●</span>
+              <span style="font-size:10px;color:var(--purple);margin-left:8px;">PE ●</span>
+            </div>
+          </div>
+          <div class="table-pad">
+            <div class="chain-table-wrap">
+              <table class="chain-table">
+                <thead>
+                  <tr>
+                    <th colspan="6" class="call-group header-divider">CALLS</th>
+                    <th colspan="1" class="strike-group header-divider">STRIKE</th>
+                    <th colspan="6" class="put-group header-divider">PUTS</th>
+                  </tr>
+                  <tr>
+                    <th class="header-divider call-group">OI</th>
+                    <th class="header-divider call-group">Chg OI</th>
+                    <th class="header-divider call-group">Vol</th>
+                    <th class="header-divider call-group">IV</th>
+                    <th class="header-divider call-group">Delta</th>
+                    <th class="header-divider call-group">LTP</th>
+                    <th class="header-divider strike-group center">Strike</th>
+                    <th class="header-divider put-group">LTP</th>
+                    <th class="header-divider put-group">Delta</th>
+                    <th class="header-divider put-group">IV</th>
+                    <th class="header-divider put-group">Vol</th>
+                    <th class="header-divider put-group">Chg OI</th>
+                    <th class="header-divider put-group" style="border-right:none;">OI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <!-- Deep ITM Calls / Deep OTM Puts -->
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:20%;"></div></div>8.2L</div></td>
+                    <td class="call-bg green">+12K</td>
+                    <td class="call-bg sec">1.4L</td>
+                    <td class="call-bg blue">8.20%</td>
+                    <td class="call-bg blue">0.98</td>
+                    <td class="call-bg" style="font-weight:600;">5,410</td>
+                    <td class="strike-cell">80,000</td>
+                    <td class="put-bg sec">3.50</td>
+                    <td class="put-bg purple">−0.02</td>
+                    <td class="put-bg purple">22.80%</td>
+                    <td class="put-bg sec">0.3L</td>
+                    <td class="put-bg red">−5K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:5%;"></div></div>2.1L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:28%;"></div></div>11.4L</div></td>
+                    <td class="call-bg green">+8K</td>
+                    <td class="call-bg sec">2.1L</td>
+                    <td class="call-bg blue">9.60%</td>
+                    <td class="call-bg blue">0.95</td>
+                    <td class="call-bg" style="font-weight:600;">4,320</td>
+                    <td class="strike-cell">81,000</td>
+                    <td class="put-bg sec">8.40</td>
+                    <td class="put-bg purple">−0.05</td>
+                    <td class="put-bg purple">21.40%</td>
+                    <td class="put-bg sec">0.6L</td>
+                    <td class="put-bg red">−3K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:8%;"></div></div>3.2L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:38%;"></div></div>15.6L</div></td>
+                    <td class="call-bg green">+22K</td>
+                    <td class="call-bg sec">3.8L</td>
+                    <td class="call-bg blue">10.40%</td>
+                    <td class="call-bg blue">0.88</td>
+                    <td class="call-bg" style="font-weight:600;">3,180</td>
+                    <td class="strike-cell">82,000</td>
+                    <td class="put-bg sec">21.00</td>
+                    <td class="put-bg purple">−0.12</td>
+                    <td class="put-bg purple">20.10%</td>
+                    <td class="put-bg sec">1.2L</td>
+                    <td class="put-bg red">−8K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:14%;"></div></div>5.8L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:55%;"></div></div>22.4L</div></td>
+                    <td class="call-bg green">+44K</td>
+                    <td class="call-bg sec">6.2L</td>
+                    <td class="call-bg blue">11.80%</td>
+                    <td class="call-bg blue">0.76</td>
+                    <td class="call-bg" style="font-weight:600;">2,105</td>
+                    <td class="strike-cell">83,000</td>
+                    <td class="put-bg sec">58.50</td>
+                    <td class="put-bg purple">−0.24</td>
+                    <td class="put-bg purple">19.20%</td>
+                    <td class="put-bg sec">2.8L</td>
+                    <td class="put-bg red">−14K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:28%;"></div></div>11.4L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:72%;"></div></div>29.2L</div></td>
+                    <td class="call-bg green">+61K</td>
+                    <td class="call-bg sec">9.4L</td>
+                    <td class="call-bg blue">12.90%</td>
+                    <td class="call-bg blue">0.62</td>
+                    <td class="call-bg" style="font-weight:600;">1,248</td>
+                    <td class="strike-cell">84,000</td>
+                    <td class="put-bg sec">148.00</td>
+                    <td class="put-bg purple">−0.38</td>
+                    <td class="put-bg purple">17.80%</td>
+                    <td class="put-bg sec">5.6L</td>
+                    <td class="put-bg red">−22K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:46%;"></div></div>18.8L</div></td>
+                  </tr>
+                  <!-- Near ATM -->
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:88%;"></div></div>36.4L</div></td>
+                    <td class="call-bg green">+88K</td>
+                    <td class="call-bg sec">14.2L</td>
+                    <td class="call-bg blue">13.60%</td>
+                    <td class="call-bg blue">0.50</td>
+                    <td class="call-bg" style="font-weight:600;">560</td>
+                    <td class="strike-cell" style="color:var(--text-sec);">85,000</td>
+                    <td class="put-bg" style="font-weight:600;">310</td>
+                    <td class="put-bg purple">−0.50</td>
+                    <td class="put-bg purple">16.40%</td>
+                    <td class="put-bg sec">12.4L</td>
+                    <td class="put-bg red">−38K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:70%;"></div></div>28.4L</div></td>
+                  </tr>
+                  <!-- ATM strike -->
+                  <tr class="atm">
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:100%;"></div></div>40.8L</div></td>
+                    <td class="call-bg green">+110K</td>
+                    <td class="call-bg sec">18.6L</td>
+                    <td class="call-bg blue">14.10%</td>
+                    <td class="call-bg blue">0.42</td>
+                    <td class="call-bg" style="font-weight:600;color:#fff;">318</td>
+                    <td class="strike-cell atm-strike">85,300<span class="atm-badge">ATM</span></td>
+                    <td class="put-bg" style="font-weight:600;color:#fff;">285</td>
+                    <td class="put-bg purple">−0.58</td>
+                    <td class="put-bg purple">15.20%</td>
+                    <td class="put-bg sec">16.2L</td>
+                    <td class="put-bg red">−48K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:85%;"></div></div>34.6L</div></td>
+                  </tr>
+                  <!-- OTM Calls / ITM Puts -->
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:92%;"></div></div>37.6L</div></td>
+                    <td class="call-bg green">+95K</td>
+                    <td class="call-bg sec">15.8L</td>
+                    <td class="call-bg blue">14.80%</td>
+                    <td class="call-bg blue">0.34</td>
+                    <td class="call-bg">178</td>
+                    <td class="strike-cell">85,500</td>
+                    <td class="put-bg">424</td>
+                    <td class="put-bg purple">−0.66</td>
+                    <td class="put-bg purple">16.00%</td>
+                    <td class="put-bg sec">14.4L</td>
+                    <td class="put-bg red">−42K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:80%;"></div></div>32.4L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:100%;"></div></div>41.2L</div></td>
+                    <td class="call-bg green">+120K</td>
+                    <td class="call-bg sec">18.2L</td>
+                    <td class="call-bg blue">15.40%</td>
+                    <td class="call-bg blue">0.28</td>
+                    <td class="call-bg">98</td>
+                    <td class="strike-cell">86,000</td>
+                    <td class="put-bg">614</td>
+                    <td class="put-bg purple">−0.72</td>
+                    <td class="put-bg purple">16.80%</td>
+                    <td class="put-bg sec">12.8L</td>
+                    <td class="put-bg red">−36K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:76%;"></div></div>30.8L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:76%;"></div></div>31.0L</div></td>
+                    <td class="call-bg green">+84K</td>
+                    <td class="call-bg sec">11.6L</td>
+                    <td class="call-bg blue">16.20%</td>
+                    <td class="call-bg blue">0.18</td>
+                    <td class="call-bg">42</td>
+                    <td class="strike-cell">87,000</td>
+                    <td class="put-bg">812</td>
+                    <td class="put-bg purple">−0.82</td>
+                    <td class="put-bg purple">17.60%</td>
+                    <td class="put-bg sec">8.4L</td>
+                    <td class="put-bg red">−28K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:60%;"></div></div>24.2L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:52%;"></div></div>21.4L</div></td>
+                    <td class="call-bg green">+48K</td>
+                    <td class="call-bg sec">6.8L</td>
+                    <td class="call-bg blue">17.40%</td>
+                    <td class="call-bg blue">0.10</td>
+                    <td class="call-bg">14</td>
+                    <td class="strike-cell">88,000</td>
+                    <td class="put-bg">1,038</td>
+                    <td class="put-bg purple">−0.90</td>
+                    <td class="put-bg purple">18.80%</td>
+                    <td class="put-bg sec">4.2L</td>
+                    <td class="put-bg red">−16K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:40%;"></div></div>16.4L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:28%;"></div></div>11.4L</div></td>
+                    <td class="call-bg green">+22K</td>
+                    <td class="call-bg sec">2.8L</td>
+                    <td class="call-bg blue">18.90%</td>
+                    <td class="call-bg blue">0.04</td>
+                    <td class="call-bg">4</td>
+                    <td class="strike-cell">89,000</td>
+                    <td class="put-bg">1,290</td>
+                    <td class="put-bg purple">−0.96</td>
+                    <td class="put-bg purple">20.40%</td>
+                    <td class="put-bg sec">1.8L</td>
+                    <td class="put-bg red">−8K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:22%;"></div></div>8.8L</div></td>
+                  </tr>
+                  <tr>
+                    <td class="call-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:12%;"></div></div>4.8L</div></td>
+                    <td class="call-bg green">+8K</td>
+                    <td class="call-bg sec">0.8L</td>
+                    <td class="call-bg blue">20.20%</td>
+                    <td class="call-bg blue">0.02</td>
+                    <td class="call-bg">1</td>
+                    <td class="strike-cell">90,000</td>
+                    <td class="put-bg">1,518</td>
+                    <td class="put-bg purple">−0.98</td>
+                    <td class="put-bg purple">22.10%</td>
+                    <td class="put-bg sec">0.6L</td>
+                    <td class="put-bg red">−4K</td>
+                    <td class="put-bg"><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:10%;"></div></div>4.0L</div></td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill call" style="width:100%;"></div></div>311.4L</div></td>
+                    <td class="green">+720K</td>
+                    <td class="sec">110.6L</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td class="strike-cell">Total</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td class="sec">79.8L</td>
+                    <td class="red">−268K</td>
+                    <td><div class="oi-inline"><div class="oi-inline-bar"><div class="oi-inline-fill put" style="width:100%;"></div></div>215.6L</div></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div><!-- /row 3 -->
+
+    </div><!-- /content -->
+
+    <!-- BOTTOM BAR -->
+    <div class="bottombar">
+      <div class="bottombar-item">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/>
+        </svg>
+        Last Update: <span class="val">09:34:22</span>
+      </div>
+      <div class="topbar-divider" style="height:12px;"></div>
+      <div class="bottombar-item">Expiry: <span class="val">24 APR 2026</span></div>
+      <div class="topbar-divider" style="height:12px;"></div>
+      <div class="bottombar-item">DTE: <span class="val" style="color:var(--red);">−1</span></div>
+      <div class="topbar-divider" style="height:12px;"></div>
+      <div class="bottombar-item">Lot Size: <span class="val">75</span></div>
+      <div class="topbar-divider" style="height:12px;"></div>
+      <div class="bottombar-item">ATM Strike: <span class="val">85,300</span></div>
+      <div style="margin-left:auto;display:flex;gap:12px;align-items:center;">
+        <div class="bottombar-item">v0.0.1</div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- ══════════════════ RIGHT SIDEBAR ══════════════════ -->
+  <div class="right-sidebar">
+    <div class="right-sidebar-item" title="Info">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+    </div>
+    <div class="right-sidebar-item" title="Alerts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>
+      </svg>
+    </div>
+    <div class="right-sidebar-item" title="History">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <polyline points="12,8 12,12 14,14"/><path d="M3.05 11a9 9 0 1 0 .5-4.5"/>
+        <polyline points="3,3 3,9 9,9"/>
+      </svg>
+    </div>
+  </div>
+
+</div><!-- /app -->
+</body>
+</html>

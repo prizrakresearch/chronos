@@ -10,25 +10,24 @@ import SwiftUI
 @main
 struct YourApp: App {
     var body: some Scene {
-        /*WindowGroup {
-            RootView()
-                .frame(
-                    maxWidth: .infinity,
-                    maxHeight: .infinity
-                )
+        /*
+        WindowGroup(id: "option-chain") {
+            OptionChainView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .windowStyle(.hiddenTitleBar)
         
-        WindowGroup(id: "option-chain") {
-            OptionChainView()
+        WindowGroup(id: "ddd") {
+            MonitorView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .windowStyle(.hiddenTitleBar)*/
         
         WindowGroup(id: "dashboard") {
-            DashboardView()
+            MonitorView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .windowStyle(.hiddenTitleBar)
+        
+        
     }
 }

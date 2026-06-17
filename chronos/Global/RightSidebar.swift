@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct RightPanel: View {
+struct RightSideBar: View {
     @State private var isExpanded: Bool = false
     @State private var panelWidth: CGFloat = 200
     @State private var dragStartWidth: CGFloat = 260
@@ -249,7 +249,7 @@ private struct CollapsedIconItem: View {
 }
 
 #Preview {
-    RightPanel()
+    RightSideBar()
         .frame(height: 800)
         .background(Color.black)
 }
